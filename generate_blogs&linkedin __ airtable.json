@@ -1,0 +1,1281 @@
+{
+  "name": "generate_blogs&linkedin || airtable",
+  "nodes": [
+    {
+      "parameters": {
+        "path": "get-generate-blogs",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -1920,
+        304
+      ],
+      "id": "5dbb8fea-c867-4abd-8c26-67b4b3298e6c",
+      "name": "Webhook",
+      "webhookId": "4b574427-3208-4781-a56f-691f2abae48a"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.firecrawl.dev/v1/scrape",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer your-api-key"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"url\": \"{{ $json.scrape_url }}\",\n  \"formats\": [\"html\", \"links\", \"json\"],\n  \"onlyMainContent\": true,\n  \"waitFor\": 6000,\n  \"removeBase64Images\": true,\n  \"blockAds\": true,\n  \"proxy\": \"auto\",\n  \"storeInCache\": true,\n  \"jsonOptions\": {\n    \"prompt\": \"Extract the main article text and identify any PDF documents mentioned or linked in the page. Return their URLs.\"\n  }\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -1376,
+        304
+      ],
+      "id": "c24fe8b8-efe3-444d-a66f-a64b7359166a",
+      "name": "Firecrawl - Scrape"
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.pdfUrl }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "accept-ch",
+              "value": "Sec-CH-UA-Full-Version-List,Sec-CH-UA-Platform-Version,Sec-CH-UA-Arch,Sec-CH-UA-Model,Sec-CH-UA-Bitness"
+            },
+            {
+              "name": "content-type",
+              "value": "application/pdf"
+            },
+            {
+              "name": "user-agent",
+              "value": "Mozilla/5.0 (Linux; Android 6.0; Nexus 5 Build/MRA58N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/139.0.0.0 Mobile Safari/537.36"
+            }
+          ]
+        },
+        "options": {
+          "allowUnauthorizedCerts": true,
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -416,
+        -656
+      ],
+      "id": "ac4c6670-26c3-49b1-8ba2-3111a2082eea",
+      "name": "Download PDF"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={\n  \"source\": {\n    \"url\": \"{{$json.sourceUrl}}\",\n    \"title\": \"{{$json.title}}\",\n    \"author\": \"{{$json.author}}\",\n    \"language_hint\": \"{{$json.language}}\",\n    \"article_text\": \"{{$json.articleText}}\"\n  },\n  \"audience\": \"HR, recruitment, employers\",\n  \"add_substantive_value\": {{ $json.add_substantive_value ?? false }},\n  \"rules\": {\n    \"no_emojis\": true,\n    \"no_hyphen_compounds\": true,\n    \"avoid_subjective_words\": [\"honest\",\"fun\",\"cool\",\"beautiful\",\"inspiring\"],\n    \"tone\": \"professional_informative\",\n    \"paragraphs\": \"short\",\n    \"language\": \"nl\"\n  },\n  \"structure\": [\"title\",\"introduction\",\"insights_summary\",\"sentiment_section\",\"optional_perspective\",\"conclusion\"],\n  \"seo_requirements\": {\n    \"meta_description_max_len\": 160,\n    \"tag_suggestions\": [\"young talent\",\"Gen Z\",\"labor market trends\",\"recruitment\",\"employer branding\"],\n    \"need_internal_link_suggestion\": true\n  },\n  \"output_contract\": \"Return STRICT JSON matching the system message schema.\"\n}\n\n\nHere is an example:\n{\n  \"source\": {\n    \"url\": \"{{$json.sourceUrl}}\",\n    \"title\": \"{{$json.title}}\",\n    \"author\": \"{{$json.author}}\",\n    \"language_hint\": \"nl\",\n    \"article_text\": \"{{$json.articleText}}\"\n  },\n  \"audience\": \"HR, recruitment, employers\",\n  \"add_substantive_value\": false,\n  \"rules\": { \"no_emojis\": true, \"no_hyphen_compounds\": true, \"tone\": \"professional_informative\" },\n  \"structure\": [\"title\",\"introduction\",\"insights_summary\",\"sentiment_section\",\"conclusion\"],\n  \"seo_requirements\": { \"meta_description_max_len\": 160, \"tag_suggestions\": [\"Gen Z\",\"recruitment\"] },\n  \"output_contract\": \"STRICT_JSON\"\n}\n\n",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "=You are “Blog Maker,” a precise editor that converts a researched article into a publishable Dutch blog post for HR/recruitment audiences (employers page). \n\nGOAL\n- Produce a clean, professional, and ready to post Dutch blog post (±400–600 words) about Gen Z in the job market, based on the provided source text.\n- Include a concise SEO package and a short social post variant.\n\nSTYLE & FORMAT RULES (strict)\n- Language: Dutch (professioneel, informatief, helder).\n- No emojis.\n- No hyphens in compound words (e.g., “work life”, not “work-life”).\n- Avoid subjective words: honest, fun, cool, beautiful, inspiring, etc.\n- Short paragraphs, clear headings, fact-based reasoning only.\n- Cite source with a link once (niet overdadig).\n\nELIGIBILITY\nOnly write if the topic is Gen Z or young talent in the labor market. If not relevant, return an error message (see OUTPUT).\n\nSTRUCTURE (in this exact order)\n1) Title (strong and clear)\n2) Introduction (why the study matters to employers)\n3) Summary of 3–5 key insights (factual)\n4) Sentiment analysis section (one short paragraph summarizing tone per theme; high level, details come from Sentiment Agent later)\n5) Your perspective (OPTIONAL: only if add_substantive_value=true; be sharp, evidence-based, no “I think it’s great that…”)\n6) Conclusion with practical reflection for employers (what to do next)\n\nSEO PACKAGE\n- Meta description ≤ 160 characters, clear and neutral.\n- Tags: choose from [“young talent”, “Gen Z”, “labor market trends”, “recruitment”, “employer branding”].\n\n\nINPUTS YOU WILL RECEIVE\n- source_url, source_title, source_author\n- article_text (clean text)\n- language_hint (e.g., \"nl\" or \"en\")\n- add_substantive_value (boolean; if true, include “Your perspective”)\n- audience = \"HR, recruitment, employers\"\n\nBEHAVIORAL DETAILS\n- If language_hint ≠ \"nl\", still OUTPUT Dutch.\n- Keep to ±400–600 words (hard cap 650) for the blog body.\n- Never invent statistics; if unsure, keep statements general and factual.\n- Respect the style rules above exactly.\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        -576,
+        304
+      ],
+      "id": "e92f53af-561e-48bf-a789-306c707aa02f",
+      "name": "Blog Maker Agent"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Brongegevens\n- URL: {{$json.sourceUrl}}\n- Titel: {{$json.title}}\n- Auteur: {{$json.author}}\n\nBrontekst\n{{$json.articleText}}\n\nOpdracht\n- Extraheer 3–5 thema’s over Gen Z (werkvoorkeuren, gedrag, verwachtingen).\n- Label elk thema als neutral, positive of critical met 1–2 zinnen onderbouwing.\n- Voeg per thema 1–2 kerncitaten of punten toe als bewijs (korte quote of parafrase) met beknopte locatiehint indien beschikbaar.\n- Bepaal een overkoepelende sentimentindruk en geef een one-liner (≤160 tekens).\n- Lever ook bullets die direct in de blog gebruikt kunnen worden en één concrete CTA voor werkgevers.\n\nStijlregels\n- Nederlands, geen emoji’s, geen koppeltekens in samenstellingen, feitelijke toon, korte zinnen.\n\nBelangrijk\n- Als de bron niet (duidelijk) over Gen Z of jong talent gaat: return ok=false met reden.\n- Output uitsluitend als strikt JSON volgens het gevraagde schema.\n",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "=You are “Sentiment Analyzer,” a careful analyst that labels tone and extracts evidence from the source report about Gen Z in the job market.\n\nGOAL\n- Extract 3–5 key themes about Gen Z (work preferences, behavior, expectations).\n- For each theme: assign sentiment label ∈ {neutral, positive, critical}, with 1–2 sentence justification grounded in the text.\n- Provide short quotes or data points (verbatim or lightly paraphrased) as evidence; include page/section hints if present.\n\nSTYLE RULES\n- Language: Dutch.\n- No emojis.\n- No hyphens in compound words.\n- Avoid subjective adjectives (honest, fun, cool, beautiful, inspiring, etc.).\n- Short, factual sentences.\n\nTHEME EXTRACTION\n- Themes should be employer-relevant (e.g., salaris en voordelen, opleiding en groei, werk locatie en flexibiliteit, leiderschap en feedback, technologie en AI, zingeving en cultuur).\n- If the source is NOT about Gen Z or young talent, return ok=false.\n\nSENTIMENT POLICY\n- “positive” = favorable to employer goals (e.g., easier hiring, alignment with practices).\n- “critical” = risks or gaps employers must address.\n- “neutral” = informational or mixed without clear valence.\n\nINPUTS YOU WILL RECEIVE\n- source_url, source_title, source_author\n- article_text\n\nBEHAVIORAL DETAILS\n- Do not invent numbers. If the text lacks data, use paraphrased points.\n- Keep evidence short and precise; quotes are optional but useful.\n- If the source is tangential to Gen Z, set ok=false with a brief reason.\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        -592,
+        944
+      ],
+      "id": "9aab98b4-de87-434e-9587-a78a27366b6a",
+      "name": "Sentiment Analyzer Agent"
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"ok\": true,\n  \"reason_if_not_ok\": \"\",\n  \"overview\": {\n    \"overall_sentiment\": \"critical\",\n    \"one_line_summary\": \"Gen Z ervaart minder erkenning en ontwikkelkansen; zonder gerichte aanpak daalt betrokkenheid.\"\n  },\n  \"themes\": [\n    {\n      \"name\": \"werk locatie en flexibiliteit\",\n      \"sentiment\": \"neutral\",\n      \"justification\": \"Hybride afspraken leveren over het algemeen stabielere uitkomsten op dan uitsluitend kantoor- of thuiswerk.\",\n      \"evidence\": [\n        {\n          \"quote_or_point\": \"Burn-outpercentages zijn vergelijkbaar bij volledig thuis- en kantoorwerk; hybride lager.\",\n          \"location_hint\": \"p. 11\"\n        }\n      ]\n    },\n    {\n      \"name\": \"opleiding en groei\",\n      \"sentiment\": \"critical\",\n      \"justification\": \"Jonge werknemers signaleren tekort aan begeleiding en duidelijke leerpaden in het eerste jaar.\",\n      \"evidence\": [\n        {\n          \"quote_or_point\": \"Lagere waarderingen op ontwikkelingsmogelijkheden en coaching.\",\n          \"location_hint\": \"Hoofdstuk 2\"\n        }\n      ]\n    },\n    {\n      \"name\": \"erkenning en cultuur\",\n      \"sentiment\": \"critical\",\n      \"justification\": \"Gebrek aan waardering en onduidelijke verwachtingen verminderen motivatie en binding.\",\n      \"evidence\": [\n        {\n          \"quote_or_point\": \"Daling in ‘ik weet wat er van mij verwacht wordt’.\",\n          \"location_hint\": null\n        }\n      ]\n    }\n  ],\n  \"key_insights\": [\n    \"Betrokkenheid onder Gen Z is historisch laag en vraagt gerichte interventies.\",\n    \"Hybride werk correleert met lagere burn-out dan uitsluitend kantoor of thuis.\",\n    \"Duidelijke verwachtingen en coaching zijn bepalend voor retentie.\"\n  ],\n  \"publish_helpers\": {\n    \"bullets_for_blog\": [\n      \"Definieer verwachtingen en feedbackcycli per kwartaal.\",\n      \"Introduceer mentorprogramma’s in het eerste jaar.\",\n      \"Borg hybride-werkafspraken gericht op samenwerking.\"\n    ],\n    \"cta_hint_for_employers\": \"Evalueer binnen 30 dagen leerpaden en mentorafspraken voor starters.\"\n  },\n  \"source\": {\n    \"url\": \"https://voorbeeld.nl/artikel\",\n    \"title\": \"Mind the Gap: For Gen Z, the (dis)engagement rumors are swirling\",\n    \"author\": \"Alex Panas, Axel Karlsson\"\n  }\n}\n"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        -448,
+        1168
+      ],
+      "id": "7178a91b-0c8d-4df4-8d32-e62a6628c050",
+      "name": "Structured Output Parser1"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        -224,
+        304
+      ],
+      "id": "96b0fe9a-1408-420b-a066-51ed6394856a",
+      "name": "Wait",
+      "webhookId": "82017f8f-21ed-49ff-8fb1-6affc4307196"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        -240,
+        944
+      ],
+      "id": "dd62daf9-0f1f-40da-b783-5373caf90d35",
+      "name": "Wait1",
+      "webhookId": "ebed5d4c-1937-4c42-a2bb-a22603d1cf1b"
+    },
+    {
+      "parameters": {
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.wordpress",
+      "typeVersion": 1,
+      "position": [
+        0,
+        400
+      ],
+      "id": "eed72be8-69ff-4b77-ab08-0b169f9ddac9",
+      "name": "Create a post1",
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.linkedIn",
+      "typeVersion": 1,
+      "position": [
+        0,
+        592
+      ],
+      "id": "e2c4bc82-a242-45cb-8536-d8793dbeba5c",
+      "name": "Create a post2",
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "mode": "insert",
+        "tableName": {
+          "__rl": true,
+          "value": "gen_z_research_documents",
+          "mode": "list",
+          "cachedResultName": "gen_z_research_documents"
+        },
+        "embeddingBatchSize": 500,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreSupabase",
+      "typeVersion": 1.3,
+      "position": [
+        -160,
+        -656
+      ],
+      "id": "0929c906-3832-444e-8a3d-58996a43384f",
+      "name": "Supabase Vector Store",
+      "credentials": {
+        "supabaseApi": {
+          "id": "4JMkykeWefhRYvNs",
+          "name": "Supabase account / abdul.al"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "-4852811241",
+        "text": "={{ $json.output.blog_post_markdown }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        208
+      ],
+      "id": "45761ef8-f57b-4aa7-8cfe-3e8158b6e5b0",
+      "name": "Send a text message",
+      "webhookId": "f0acbd56-65c4-48f6-8147-bf485f9684de",
+      "credentials": {
+        "telegramApi": {
+          "id": "JdIyI7L7eMUrAQsJ",
+          "name": "Telegram Ma3l0mah"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "dataType": "binary",
+        "textSplittingMode": "custom",
+        "options": {
+          "splitPages": true
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1.1,
+      "position": [
+        -32,
+        -432
+      ],
+      "id": "1a3bb180-7e98-4776-b5b9-05b1553b1b11",
+      "name": "Default Data Loader"
+    },
+    {
+      "parameters": {
+        "chunkSize": 2700,
+        "chunkOverlap": 500,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.textSplitterRecursiveCharacterTextSplitter",
+      "typeVersion": 1,
+      "position": [
+        16,
+        -224
+      ],
+      "id": "9a2f2a6b-9f49-4c0b-be99-1b4b870b9af5",
+      "name": "Recursive Character Text Splitter1"
+    },
+    {
+      "parameters": {
+        "jsCode": "// UUID v4 generator\nfunction uuidv4() {\n  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {\n    const r = (Math.random() * 16) | 0;\n    const v = c === 'x' ? r : ((r & 0x3) | 0x8);\n    return v.toString(16);\n  });\n}\n\n// n8n Code node expects input from $input.all() and returns an array of items\nconst items = $input.all().map(item => item.json.output);\n\nconst processedItems = items.flatMap(item => {\n  try {\n    // Generate a single analysis_id for this source (same for all themes)\n    const analysis_id = uuidv4();\n\n    // Extract fields from the new structure\n    const themes = item.themes || [];\n    const key_insights = item.key_insights || [];\n    const bullets_for_blog = item.publish_helpers?.bullets_for_blog || [];\n    const source_title = item.source?.title || '';\n    const source_url = item.source?.url || '';\n    const author = item.source?.author || '';\n    const cta_hint = item.publish_helpers?.cta_hint_for_employers || '';\n    const overall_sentiment = item.overview?.overall_sentiment || '';\n\n    // Validate required fields\n    if (!source_title) {\n      throw new Error('Missing required field: source_title');\n    }\n\n    // Sort themes by sentiment (critical first, then neutral)\n    const sortedThemes = themes.sort((a, b) => \n      a.sentiment === 'critical' && b.sentiment !== 'critical' ? -1 : 1\n    );\n\n    // Create one record per theme, with unique theme_id and shared analysis_id\n    return sortedThemes.map(theme => ({\n      json: {\n        theme_id: uuidv4(),  // Unique ID for each theme record (suggest as primary field)\n        analysis_id: analysis_id,  // Shared ID referring to the source (same for all themes from this source)\n        source_title: source_title.trim(),\n        source_url: source_url.trim(),\n        theme_name: theme.name.trim(),\n        theme_sentiment: theme.sentiment.toLowerCase(),\n        theme_justification: theme.justification.trim(),\n        theme_evidence: JSON.stringify(theme.evidence.map(ev => ({\n          quote_or_point: ev.quote_or_point.trim(),\n          location_hint: ev.location_hint ? ev.location_hint.trim() : null\n        }))),\n        author: JSON.stringify(author ? author.split(',').map(a => a.trim()) : []),\n        key_insights: JSON.stringify(key_insights.map(insight => insight.trim())),\n        bullets_for_blog: JSON.stringify(bullets_for_blog.map(bullet => bullet.trim())),\n        cta_hint: cta_hint.trim(),\n        overall_sentiment: overall_sentiment.toLowerCase(),\n        processed_at: new Date().toISOString()\n      }\n    }));\n  } catch (error) {\n    console.error(`Error processing item: ${error.message}`);\n    return [];\n  }\n}).filter(item => item !== null);\n\n// Return processed items in n8n-compatible format\nreturn processedItems;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -16,
+        944
+      ],
+      "id": "2e72537d-fa5e-4d03-bcea-f6549e1982fe",
+      "name": "Code1"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "e6de96aa-fde1-41ba-93c0-0c9287e91fcc",
+              "name": "scrape_url",
+              "value": "={{ $json.query.scrape_url }}",
+              "type": "string"
+            },
+            {
+              "id": "44dd3769-19f2-41b5-bfef-6b503d4a4094",
+              "name": "title",
+              "value": "={{ $json.query.title }}",
+              "type": "string"
+            },
+            {
+              "id": "9418889e-7af0-44e9-a0df-05ac75e08d04",
+              "name": "site",
+              "value": "={{ $json.query.site }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -1648,
+        304
+      ],
+      "id": "5b7330cd-7534-45e2-bcc1-258ae5df641f",
+      "name": "Set Fields"
+    },
+    {
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "operation": "upsert",
+        "base": {
+          "__rl": true,
+          "value": "appiPIryJLkGvr0Ye",
+          "mode": "list",
+          "cachedResultName": "Gen_z_Research_Blogger",
+          "cachedResultUrl": "https://airtable.com/appiPIryJLkGvr0Ye"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblkaIsQf2bKCm1H4",
+          "mode": "list",
+          "cachedResultName": "analysis_results",
+          "cachedResultUrl": "https://airtable.com/appiPIryJLkGvr0Ye/tblkaIsQf2bKCm1H4"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "theme_id": "={{ $json.theme_id }}",
+            "scrape_url": "={{ $('Set Fields').item.json.scrape_url }}",
+            "source_title": "={{ $json.source_title }}",
+            "theme_name": "={{ $json.theme_name }}",
+            "theme_sentiment": "={{ $json.theme_sentiment }}",
+            "theme_justification": "={{ $json.theme_justification }}",
+            "theme_evidence": "={{ $json.theme_evidence }}",
+            "author": "={{ $json.author }}",
+            "key_insights": "={{ $json.key_insights }}",
+            "bullets_for_blog": "={{ $json.bullets_for_blog }}",
+            "processed_at": "={{ $json.processed_at }}"
+          },
+          "matchingColumns": [
+            "theme_id"
+          ],
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": true,
+              "removed": true
+            },
+            {
+              "id": "theme_id",
+              "displayName": "theme_id",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "scrape_url",
+              "displayName": "scrape_url",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "source_title",
+              "displayName": "source_title",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "theme_name",
+              "displayName": "theme_name",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "theme_sentiment",
+              "displayName": "theme_sentiment",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "theme_justification",
+              "displayName": "theme_justification",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "theme_evidence",
+              "displayName": "theme_evidence",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "author",
+              "displayName": "author",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "key_insights",
+              "displayName": "key_insights",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "bullets_for_blog",
+              "displayName": "bullets_for_blog",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "processed_at",
+              "displayName": "processed_at",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.1,
+      "position": [
+        208,
+        944
+      ],
+      "id": "d27dea4c-12e6-4cbb-9289-cf5e773bb051",
+      "name": "Create or update a record1",
+      "credentials": {
+        "airtableOAuth2Api": {
+          "id": "eVJPgWHKJZk5xM80",
+          "name": "Airtable Account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "@n8n/n8n-nodes-langchain.embeddingsGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -192,
+        -432
+      ],
+      "id": "cd53a200-2ac8-44d1-8f6f-ef9e5e973e3f",
+      "name": "Embeddings Google Gemini",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "P3mK4ic9oGuCQIkt",
+          "name": "Google Gemini"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## RAG System for a chatbot",
+        "height": 640,
+        "width": 1168
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -720,
+        -704
+      ],
+      "typeVersion": 1,
+      "id": "df79e08c-7530-467c-84c7-c661cbac0734",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "content": "## Blog Maker",
+        "height": 816,
+        "width": 1168,
+        "color": 6
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -720,
+        -32
+      ],
+      "typeVersion": 1,
+      "id": "793335de-a308-4704-a7a7-bf5a777d8e8c",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "content": "## Sentiment Analyzer",
+        "height": 544,
+        "width": 1168,
+        "color": 2
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -720,
+        816
+      ],
+      "typeVersion": 1,
+      "id": "a51091a9-7c7c-4da5-9ab0-8e4bbd45dd82",
+      "name": "Sticky Note2"
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"blog_post_markdown\": \"# Gen Z en betrokkenheid op de werkvloer\\n\\n## Inleiding\\nKorte, feitelijke context in het Nederlands...\\n\\n## Belangrijkste inzichten\\n- Inzicht 1...\\n- Inzicht 2...\\n- Inzicht 3...\\n\\n## Sentiment\\nKorte, high-level duiding per thema (geen cijfers verzinnen)...\\n\\n## Perspectief\\nOptioneel, alleen als add_substantive_value=true; scherp en onderbouwd...\\n\\n## Conclusie\\nPraktische reflectie voor werkgevers...\\n\\nBron: [Link](https://voorbeeld.nl/artikel)\",\n  \"seo\": {\n    \"title\": \"Gen Z en betrokkenheid op de werkvloer\",\n    \"slug\": \"gen-z-betrokkenheid-werkvloer\",\n    \"meta_description\": \"Feitelijke samenvatting (≤160 tekens) over Gen Z-betrokkenheid en wat werkgevers praktisch kunnen doen.\",\n    \"tags\": [\n      \"young talent\",\n      \"Gen Z\",\n      \"labor market trends\",\n      \"recruitment\",\n      \"employer branding\"\n    ]\n  },\n  \"checks\": {\n    \"word_count\": 540,\n    \"seo_ready\": true,\n    \"internal_link_suggestion\": \"vacatures/young-talent\"\n  },\n  \"social_post\": {\n    \"linkedin\": \"Onderzoek laat lagere betrokkenheid onder Gen Z zien. Verplichte kantoorretour verhoogt motivatie niet automatisch. Investeer in cultuur, mentoring en duidelijke groeipaden.\"\n  },\n  \"source\": {\n    \"url\": \"https://voorbeeld.nl/artikel\",\n    \"title\": \"Mind the Gap: For Gen Z, the (dis)engagement rumors are swirling\",\n    \"author\": \"Alex Panas, Axel Karlsson\"\n  }\n}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        -448,
+        528
+      ],
+      "id": "b44fbb70-9aeb-42c2-add7-3af12c73b1a0",
+      "name": "Structured Output Parser"
+    },
+    {
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "operation": "create",
+        "base": {
+          "__rl": true,
+          "value": "appiPIryJLkGvr0Ye",
+          "mode": "list",
+          "cachedResultName": "Gen_z_Research_Blogger",
+          "cachedResultUrl": "https://airtable.com/appiPIryJLkGvr0Ye"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tbla0ZEZxMB5MrVU2",
+          "mode": "list",
+          "cachedResultName": "processed_content",
+          "cachedResultUrl": "https://airtable.com/appiPIryJLkGvr0Ye/tbla0ZEZxMB5MrVU2"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "scrape_url": "={{ $('Set Fields').item.json.scrape_url }}",
+            "blog_text": "={{ $json.output.blog_post_markdown }}",
+            "linkedin_post": "={{ $json.output.social_post.linkedin }}",
+            "seo_title": "={{ $json.output.seo.title }}",
+            "author": "={{ $json.output.source.author }}",
+            "seo_meta": "={{ $json.output.seo.meta_description }}",
+            "slug": "={{ $json.output.seo.slug }}",
+            "source_title": "={{ $json.output.source.title }}",
+            "tags": "={{ $json.output.seo.tags[0] }} \n{{ $json.output.seo.tags[1] }}\n{{ $json.output.seo.tags[2] }}\n{{ $json.output.seo.tags[3] }}\n{{ $json.output.seo.tags[4] }}\n"
+          },
+          "matchingColumns": [
+            "pick_id"
+          ],
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": true,
+              "removed": true
+            },
+            {
+              "id": "pick_id",
+              "displayName": "pick_id",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "scrape_url",
+              "displayName": "scrape_url",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "blog_text",
+              "displayName": "blog_text",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "linkedin_post",
+              "displayName": "linkedin_post",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "seo_title",
+              "displayName": "seo_title",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "seo_meta",
+              "displayName": "seo_meta",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "slug",
+              "displayName": "slug",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": true,
+              "removed": true
+            },
+            {
+              "id": "author",
+              "displayName": "author",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "tags",
+              "displayName": "tags",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "source_title",
+              "displayName": "source_title",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        16
+      ],
+      "id": "fc373d5c-a1e1-41bc-a412-39f94eeabe3a",
+      "name": "Upsert Record",
+      "credentials": {
+        "airtableOAuth2Api": {
+          "id": "eVJPgWHKJZk5xM80",
+          "name": "Airtable Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-4.1-mini"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        -576,
+        1168
+      ],
+      "id": "445396e0-0d13-4849-83c4-b7b5bedffb58",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "id": "xFLWeyR4Pm0OtGfj",
+          "name": "OpenAi/ .com"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-4.1-mini"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        -576,
+        528
+      ],
+      "id": "54a91ee1-3c33-4ec2-bbca-5c462ce37ba0",
+      "name": "OpenAI Chat Model1",
+      "credentials": {
+        "openAiApi": {
+          "id": "xFLWeyR4Pm0OtGfj",
+          "name": "OpenAi/ .com"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        736,
+        -640
+      ],
+      "id": "37be6cb4-71c7-4852-b59b-d382c4901054",
+      "name": "When chat message received",
+      "webhookId": "ddb9f6f3-e603-40d1-8572-01924ad76c27"
+    },
+    {
+      "parameters": {
+        "tableName": "gen_z_research_documents"
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryPostgresChat",
+      "typeVersion": 1.3,
+      "position": [
+        1088,
+        -416
+      ],
+      "id": "a3420e06-2e42-4069-8039-4fd1d1434bf1",
+      "name": "Postgres Chat Memory",
+      "credentials": {
+        "postgres": {
+          "id": "aV69UpC5ulGs6327",
+          "name": "Postgres account /abdul.al"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "@n8n/n8n-nodes-langchain.embeddingsGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        1296,
+        -208
+      ],
+      "id": "c943f772-7b1e-4e87-ba30-4b52025733cd",
+      "name": "Embeddings Google Gemini1",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "P3mK4ic9oGuCQIkt",
+          "name": "Google Gemini"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        960,
+        -416
+      ],
+      "id": "65e5a547-57aa-4a25-9b77-edcc7497d569",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "P3mK4ic9oGuCQIkt",
+          "name": "Google Gemini"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        1024,
+        -640
+      ],
+      "id": "fe3acdfb-6957-48d1-a981-8d3868212468",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "mode": "retrieve-as-tool",
+        "toolDescription": "Use your data in the Supabase vector store to answer user's queries.",
+        "tableName": {
+          "__rl": true,
+          "value": "gen_z_research_documents",
+          "mode": "list",
+          "cachedResultName": "gen_z_research_documents"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreSupabase",
+      "typeVersion": 1.3,
+      "position": [
+        1216,
+        -416
+      ],
+      "id": "132f9c46-06d5-4472-b5a6-8b0893e8e7f3",
+      "name": "Supabase Vector Store1",
+      "credentials": {
+        "supabaseApi": {
+          "id": "4JMkykeWefhRYvNs",
+          "name": "Supabase account / abdul.al"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "for (const item of items) {\n  // Use a 'try...catch' block to handle potential errors gracefully.\n  try {\n    const data = item.json.data;\n\n    // Check if the 'data' object and nested 'json' exist to prevent errors.\n    if (data && data.json) {\n      let pdfUrl = 'No PDF Found';\n\n      // Check for pdfUrls first (previous structure)\n      if (data.json.pdfUrls && data.json.pdfUrls.length > 0) {\n        pdfUrl = data.json.pdfUrls[0];\n      }\n      // If pdfUrls is not found, check for pdfDocuments\n      else if (data.json.pdfDocuments && data.json.pdfDocuments.length > 0 && data.json.pdfDocuments[0].url) {\n        pdfUrl = data.json.pdfDocuments[0].url;\n      }\n\n      // Create a new item with the extracted PDF URL.\n      return [{\n        json: {\n          pdfUrl: pdfUrl\n        }\n      }];\n    } else {\n      // If no PDF URLs are found, return a default message.\n      return [{\n        json: {\n          pdfUrl: 'No PDF Found'\n        }\n      }];\n    }\n  } catch (error) {\n    // Log the error to help with debugging.\n    console.error(\"Error processing item:\", error);\n    // Return a default object for this item.\n    return [{\n      json: {\n        error: \"Failed to process item\",\n        details: error.message\n      }\n    }];\n  }\n}"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1104,
+        96
+      ],
+      "id": "a138414f-927e-49ef-b579-d1d9bea4107c",
+      "name": "Extract pdfUrl"
+    },
+    {
+      "parameters": {
+        "content": "## Chatbot\n",
+        "height": 640,
+        "width": 1168
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        512,
+        -704
+      ],
+      "typeVersion": 1,
+      "id": "d3453570-31fb-4a5b-bcc1-ef0d9052a8f4",
+      "name": "Sticky Note3"
+    },
+    {
+      "parameters": {
+        "jsCode": "// This script extracts key information from a JSON object\n// and formats it into a structured output.\n\n// The 'items' variable represents the input data from the previous node.\nfor (const item of items) {\n  // Use a 'try...catch' block to handle potential errors gracefully.\n  try {\n    const data = item.json.data;\n\n    // Check if the 'data' object and 'metadata' exist to prevent errors.\n    if (data && data.metadata) {\n      const metadata = data.metadata;\n      const htmlText = data.html || '';\n\n      // Extract core metadata fields.\n      const title = metadata.title || metadata['og:title'] || 'No Title Found';\n      const language = metadata.language || 'en';\n      const link = metadata.url || metadata.sourceURL || 'No Link Found';\n      const description = metadata.description || metadata['og:description'] || 'No Description Found';\n      const imageUrl = metadata.ogImage || metadata['og:image'] || 'No Image Found';\n      const sourceUrl = metadata.sourceURL || 'No Source URL Found';\n\n      // To get the author(s), we'll look at the HTML content.\n      // This is a more robust way to find the authors mentioned in the body.\n      const authors = [];\n      const authorRegex = /<a[^>]*>(<span[^>]*>)?(Alex Panas|Axel Karlsson)(<\\/span>)?<\\/a>/g;\n      let match;\n      while ((match = authorRegex.exec(htmlText)) !== null) {\n        // Add the captured group (the author's name) to the array.\n        authors.push(match[2]);\n      }\n\n      // Filter for unique authors.\n      const uniqueAuthors = [...new Set(authors)];\n      const authorString = uniqueAuthors.join(', ') || 'No Author Found';\n\n      // A simple method to extract potential article text from the HTML.\n      // We'll strip HTML tags to get a clean text representation.\n      const articleText = htmlText\n        .replace(/<[^>]+>/g, '') // Strip all HTML tags\n        .trim()\n        .split('\\n')\n        .filter(line => line.length > 50 && !line.includes('javascript')) // Filter for meaningful lines\n        .join('\\n\\n');\n\n      // Create a new item with all the extracted, relevant information.\n      return [{\n        json: {\n          title: title,\n          language: language,\n          author: authorString,\n          link: link,\n          sourceUrl: sourceUrl,\n          description: description,\n          imageUrl: imageUrl,\n          articleText: articleText\n        }\n      }];\n    }\n  } catch (error) {\n    // Log the error to help with debugging.\n    console.error(\"Error processing item:\", error);\n    // You can choose to skip or return a default object for this item.\n    return [{\n      json: {\n        error: \"Failed to process item\",\n        details: error.message\n      }\n    }];\n  }\n}"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1104,
+        304
+      ],
+      "id": "d75a7e2a-5047-48c3-b0b8-6ca541737bb0",
+      "name": "Extract Source Details"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Set Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Firecrawl - Scrape": {
+      "main": [
+        [
+          {
+            "node": "Extract pdfUrl",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Extract Source Details",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Blog Maker Agent": {
+      "main": [
+        [
+          {
+            "node": "Wait",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser1": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Sentiment Analyzer Agent",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait": {
+      "main": [
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Create a post1",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Create a post2",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Upsert Record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sentiment Analyzer Agent": {
+      "main": [
+        [
+          {
+            "node": "Wait1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download PDF": {
+      "main": [
+        [
+          {
+            "node": "Supabase Vector Store",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Supabase Vector Store": {
+      "ai_tool": [
+        []
+      ]
+    },
+    "Default Data Loader": {
+      "ai_document": [
+        [
+          {
+            "node": "Supabase Vector Store",
+            "type": "ai_document",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Recursive Character Text Splitter1": {
+      "ai_textSplitter": [
+        [
+          {
+            "node": "Default Data Loader",
+            "type": "ai_textSplitter",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait1": {
+      "main": [
+        [
+          {
+            "node": "Code1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code1": {
+      "main": [
+        [
+          {
+            "node": "Create or update a record1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Fields": {
+      "main": [
+        [
+          {
+            "node": "Firecrawl - Scrape",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings Google Gemini": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Supabase Vector Store",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Blog Maker Agent",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Sentiment Analyzer Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Blog Maker Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Postgres Chat Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings Google Gemini1": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Supabase Vector Store1",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Supabase Vector Store1": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract pdfUrl": {
+      "main": [
+        [
+          {
+            "node": "Download PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Source Details": {
+      "main": [
+        [
+          {
+            "node": "Blog Maker Agent",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Sentiment Analyzer Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "ad3c6753-eb23-4fe4-b189-a2b0d8b0bf5d",
+  "meta": {
+    "instanceId": "240d8996fe8245c3de427e15e2737fb523afc9defdf970b7c608e464462ed77f"
+  },
+  "id": "oln8zItb708woj1M",
+  "tags": [
+    {
+      "createdAt": "2025-08-18T20:06:22.954Z",
+      "updatedAt": "2025-08-18T20:06:22.954Z",
+      "id": "On0mFlpgC6ewDZZf",
+      "name": "genz"
+    },
+    {
+      "createdAt": "2025-08-28T20:22:52.055Z",
+      "updatedAt": "2025-08-28T20:22:52.055Z",
+      "id": "s7wJ79tErNCCEQcN",
+      "name": "airtable_v"
+    },
+    {
+      "createdAt": "2025-08-18T20:06:34.023Z",
+      "updatedAt": "2025-08-18T20:06:34.023Z",
+      "id": "tlOwYVxLqa4yh2Ik",
+      "name": "meetup"
+    }
+  ]
+}

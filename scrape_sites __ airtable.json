@@ -1,0 +1,495 @@
+{
+  "name": "scrape_sites || airtable",
+  "nodes": [
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cc27b2d9-8de7-43ca-a741-2d150084f78e",
+              "name": "currentStartIndex",
+              "value": 1,
+              "type": "number"
+            },
+            {
+              "id": "fc552c57-4510-4f04-aa09-2294306d0d9f",
+              "name": "maxPages",
+              "value": 1,
+              "type": "number"
+            },
+            {
+              "id": "0bdef6f3-96ba-4a9f-862c-db745419726d",
+              "name": "q",
+              "value": "={{ $json.query.query }}",
+              "type": "string"
+            },
+            {
+              "id": "08e45381-51d3-4462-bdda-c5a6dbfb842b",
+              "name": "siteSearch",
+              "value": "={{ $json.query.siteSearch }}",
+              "type": "string"
+            },
+            {
+              "id": "3c480b15-5395-41d1-b942-6af19e2fc967",
+              "name": "siteSearchFilter",
+              "value": "i",
+              "type": "string"
+            },
+            {
+              "id": "d3cf22ae-2f28-40b2-91d7-0ac59da53352",
+              "name": "exactTerms",
+              "value": "={{ $json.query.exactTerms }}",
+              "type": "string"
+            },
+            {
+              "id": "d072f369-ac80-4ff9-9cf7-caa08b92f550",
+              "name": "orTerms",
+              "value": "={{ $json.query.orTerms }}",
+              "type": "string"
+            },
+            {
+              "id": "88a4f4b0-9b38-4b84-a36b-cd53e7d60fa2",
+              "name": "dateRestrict",
+              "value": "={{ $json.query.dateRestrict }}",
+              "type": "string"
+            },
+            {
+              "id": "0dc74c46-2778-4c8a-ba24-b1d2afd675c2",
+              "name": "filter",
+              "value": "={{ $json.query.filter }}",
+              "type": "string"
+            },
+            {
+              "id": "4d4952c3-f901-4085-90b5-828690516d2c",
+              "name": "lr",
+              "value": "={{ $json.query.lr }}",
+              "type": "string"
+            },
+            {
+              "id": "605d1386-d776-4bfa-a622-59884dcc71e3",
+              "name": "fileType",
+              "value": "={{ $json.query.fileType }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -1360,
+        992
+      ],
+      "id": "ddcdd5e6-43b6-438f-a761-1037c22a5f48",
+      "name": "Set Fields"
+    },
+    {
+      "parameters": {
+        "url": "https://www.googleapis.com/customsearch/v1",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "key",
+              "value": "your-api-key"
+            },
+            {
+              "name": "cx",
+              "value": "c4aae610fd0bf4291"
+            },
+            {
+              "name": "q",
+              "value": "={{ ($json.q || '\"Gen Z\" labor market').toString().trim() }}"
+            },
+            {
+              "name": "exactTerms",
+              "value": "={{ ($json.exactTerms || 'Gen Z').toString().replace(/^\"+|\"+$/g,'').trim() }}"
+            },
+            {
+              "name": "orTerms",
+              "value": "={{ ($json.orTerms || '').toString().replace(/,/g,' ').replace(/\\s+/g,' ').trim() }}"
+            },
+            {
+              "name": "dateRestrict",
+              "value": "={{ ($json.dateRestrict || '').toString().trim() }}"
+            },
+            {
+              "name": "fileType",
+              "value": "={{ ($json.fileType || '').toString().trim() }}"
+            },
+            {
+              "name": "start ",
+              "value": "={{ String(Math.min(100, Math.max(1, parseInt((($json.startIndex ?? $node[\"Set Fields\"].json.currentStartIndex ?? 1).toString()), 10)))).trim() }}"
+            },
+            {
+              "name": "siteSearch",
+              "value": "={{ (($json.siteSearch || 'mckinsey.com').split(/[,\\s]+/).filter(Boolean)[0] || '') }}"
+            },
+            {
+              "name": "lr",
+              "value": "={{ ($json.lr || '').toString().trim() }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -1088,
+        992
+      ],
+      "id": "2c1b0183-bb5b-4ba5-a7a9-c243369a69d7",
+      "name": "Get Mckinsey Records"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "faef2862-80a4-465b-9e0b-be5b9753dcbd",
+              "leftValue": "={{ $json.continueLoop }}",
+              "rightValue": "true",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -400,
+        1088
+      ],
+      "id": "a5abec50-22a3-4205-8967-f77a6a509b5d",
+      "name": "Pagination Check2"
+    },
+    {
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "operation": "upsert",
+        "base": {
+          "__rl": true,
+          "value": "appiPIryJLkGvr0Ye",
+          "mode": "list",
+          "cachedResultName": "Gen_z_Research_Blogger",
+          "cachedResultUrl": "https://airtable.com/appiPIryJLkGvr0Ye"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tbl4KHzt8V3412V8a",
+          "mode": "list",
+          "cachedResultName": "scrape_v_all",
+          "cachedResultUrl": "https://airtable.com/appiPIryJLkGvr0Ye/tbl4KHzt8V3412V8a"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "scrape_url": "={{ $json.link }}",
+            "site": "={{ $json.site }}",
+            "index_in_page": "={{ $json.startIndex }}",
+            "snippet": "={{ $json.snippet }}",
+            "title": "={{ $json.title }}"
+          },
+          "matchingColumns": [
+            "scrape_url"
+          ],
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": true,
+              "removed": true
+            },
+            {
+              "id": "scrape_url",
+              "displayName": "scrape_url",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "site",
+              "displayName": "site",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [
+                {
+                  "name": "new",
+                  "value": "new"
+                },
+                {
+                  "name": "posted",
+                  "value": "posted"
+                },
+                {
+                  "name": "failed",
+                  "value": "failed"
+                }
+              ],
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "title",
+              "displayName": "title",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "snippet",
+              "displayName": "snippet",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "index_in_page",
+              "displayName": "index_in_page",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.1,
+      "position": [
+        -640,
+        896
+      ],
+      "id": "486c60eb-49b7-4b21-b832-06bb3004bcc7",
+      "name": "Upsert Record",
+      "credentials": {
+        "airtableOAuth2Api": {
+          "id": "eVJPgWHKJZk5xM80",
+          "name": "Airtable Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "path": "fetch-queries",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -1632,
+        992
+      ],
+      "id": "11a715c3-359a-4207-a74c-1effce5f6d30",
+      "name": "Webhook",
+      "webhookId": "df37677a-6f6c-484f-b1bf-af24498f4038"
+    },
+    {
+      "parameters": {
+        "jsCode": "// ---------- Tunables (compatible with old logic) ----------\n// Google Custom Search pages are 10 results each.\n// We'll respect Set Fields.maxPages if present; otherwise default to 2 pages (20 results).\nconst PAGE_SIZE = 10;\n\n// ------------ Inputs ------------\nconst response = $input.first().json;\nconst items = response.items || [];\n\n// Batch context from \"Set Fields\"\nconst setFields = ($items('Set Fields', 0, 0)[0] || {}).json || {};\nconst batch_id = setFields.batch_id ?? null;\nconst batch_created_at = setFields.batch_created_at ?? null;\n\n// Number of pages to allow (old logic cap). Change in \"Set Fields\" to control loops.\nconst maxPages = Number.isFinite(setFields.maxPages) ? setFields.maxPages : 2;\nconst maxStartAllowed = maxPages * PAGE_SIZE; // e.g., 2 -> 20, 4 -> 40, etc.\n\n// ------------ Old pagination logic ------------\nlet nextStartIndex = 1;\nif (response.queries && response.queries.nextPage && response.queries.nextPage[0]) {\n  nextStartIndex = response.queries.nextPage[0].startIndex;\n}\n\n// OLD BEHAVIOR: continue while the next start index is within the allowed cap\nconst hasMoreResults = nextStartIndex <= maxStartAllowed;\n\n// ------------ Helpers ------------\nconst cleanHtml = (s) => !s ? s : String(s)\n  .replace(/<\\/?b>/g, '')\n  .replace(/&amp;/g, '&')\n  .replace(/&lt;/g, '<')\n  .replace(/&gt;/g, '>')\n  .replace(/&quot;/g, '\"')\n  .replace(/&#39;/g, \"'\");\n\nconst pickTitle = (it) => {\n  const t1 = it.title;\n  const t2 = it.pagemap?.metatags?.[0]?.['og:title'];\n  const t3 = cleanHtml(it.htmlTitle);\n  return t1 || t2 || t3 || null;\n};\n\nconst pickSnippet = (it) => {\n  const s1 = it.snippet;\n  const s2 = it.pagemap?.metatags?.[0]?.['og:description'];\n  const s3 = cleanHtml(it.htmlSnippet);\n  return s1 || s2 || s3 || null;\n};\n\nconst pickImage = (it) => {\n  const i1 = it.pagemap?.cse_thumbnail?.[0]?.src;\n  const i2 = it.pagemap?.cse_image?.[0]?.src;\n  const i3 = it.pagemap?.metatags?.[0]?.['og:image'];\n  return i1 || i2 || i3 || null;\n};\n\nconst safeHostname = (u) => {\n  try { return new URL(u).hostname.replace(/^www\\./, ''); } catch { return null; }\n};\n\nconst pickName = (it, titleStr) => {\n  const firstDash = (titleStr || '').split(' - ')[0]?.trim();\n  return firstDash\n      || it.pagemap?.metatags?.[0]?.['og:site_name']\n      || it.displayLink\n      || safeHostname(it.link)\n      || null;\n};\n\nconst pickSite = (it) => {\n  return it.displayLink || safeHostname(it.link) || null;\n};\n\n// ------------ Build results ------------\nconst results = items.map((item, index) => {\n  const rawTitle = pickTitle(item);\n  const parts = (rawTitle || '').split(' - ');\n  const titleRest = parts.length > 1 ? parts.slice(1).join(' - ').trim() : rawTitle;\n\n  return {\n    title: titleRest || rawTitle || null,\n    link: item.link || null,\n    snippet: pickSnippet(item),\n    image: pickImage(item),\n    site: pickSite(item),\n    startIndex: nextStartIndex,\n    result_index: index + 1,\n  };\n});\n\n// If no items, still emit pagination metadata (old behavior)\nif (results.length === 0) {\n  return [{\n    json: {\n      name: null,\n      title: null,\n      link: null,\n      snippet: null,\n      image: null,\n      site: null,\n      startIndex: nextStartIndex,\n      hasMoreResults: false,\n      batch_id,\n      batch_created_at,\n      result_index: null,\n    }\n  }];\n}\n\nreturn results.map(r => ({ json: r }));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -864,
+        992
+      ],
+      "id": "7f3e1d19-70c4-4337-a839-aa9b63b45c17",
+      "name": "Extract Results"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Read first incoming item to pick up pagination metadata\nconst items = $input.all();\nlet startIndex = 1;\nlet hasMoreResults = false;\n\nif (items.length > 0 && items[0].json) {\n  const j = items[0].json;\n  if (j.startIndex !== undefined) startIndex = j.startIndex;\n  if (j.hasMoreResults !== undefined) hasMoreResults = !!j.hasMoreResults;\n}\n\n// Return a single control item (array!) for IF/Switch → HTTP loop\nreturn [{\n  json: {\n    continueLoop: hasMoreResults,\n    startIndex\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -640,
+        1088
+      ],
+      "id": "78f32309-b384-491b-aeec-99474e77000a",
+      "name": "Pagination Control"
+    },
+    {
+      "parameters": {
+        "content": "## Web Scraper",
+        "height": 592,
+        "width": 1696
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -1824,
+        784
+      ],
+      "typeVersion": 1,
+      "id": "3def2e4b-f739-4da6-a200-c0c9967f85ed",
+      "name": "Sticky Note"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Set Fields": {
+      "main": [
+        [
+          {
+            "node": "Get Mckinsey Records",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Mckinsey Records": {
+      "main": [
+        [
+          {
+            "node": "Extract Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pagination Check2": {
+      "main": [
+        [
+          {
+            "node": "Get Mckinsey Records",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Set Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Results": {
+      "main": [
+        [
+          {
+            "node": "Pagination Control",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Upsert Record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pagination Control": {
+      "main": [
+        [
+          {
+            "node": "Pagination Check2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "845bc802-e09d-401c-a891-4c98add3a85e",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "240d8996fe8245c3de427e15e2737fb523afc9defdf970b7c608e464462ed77f"
+  },
+  "id": "LAxLqD3KLAhkXhPu",
+  "tags": [
+    {
+      "createdAt": "2025-08-18T20:06:22.954Z",
+      "updatedAt": "2025-08-18T20:06:22.954Z",
+      "id": "On0mFlpgC6ewDZZf",
+      "name": "genz"
+    },
+    {
+      "createdAt": "2025-08-28T20:22:52.055Z",
+      "updatedAt": "2025-08-28T20:22:52.055Z",
+      "id": "s7wJ79tErNCCEQcN",
+      "name": "airtable_v"
+    },
+    {
+      "createdAt": "2025-08-18T20:06:34.023Z",
+      "updatedAt": "2025-08-18T20:06:34.023Z",
+      "id": "tlOwYVxLqa4yh2Ik",
+      "name": "meetup"
+    }
+  ]
+}
